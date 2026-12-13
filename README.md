@@ -20,3 +20,69 @@ uv build --wheel
 Import `prediction_lab` from Python 3.12. See [the executable examples](tests/test_baseline.py).
 The [integration project](https://github.com/johnhenning/robotics-lab) coordinates
 the stack. Keep the package usable without sibling checkouts. Research use only.
+
+## Track forecasts
+
+Keep a short per-ID history in a single fixed metric frame. Use actual
+observations only. Reset the history after a track loss, identity switch or
+frame discontinuity. Position estimates from perception can be appended as
+`(track.stamp_ns, track.position)`. The newest detection sets the time origin.
+Reject expired predictions at consumption time. The caller manages queues
+and availability timestamps.
+
+```python
+from prediction_lab import predict
+
+history = [(0, (1.0, 0.0)), (100_000_000, (1.1, 0.0)), (300_000_000, (1.3, 0.0))]
+for point in predict(history, horizons_s=(0.5, 1.0, 2.0)):
+    print(point.target_ns, point.position, point.radius95_m)
+```
+
+Horizon values are rounded to nanoseconds and must remain strictly increasing.
+Positions and uncertainty use metres. All timestamps must be nonnegative signed
+64-bit integers in the same clock. The original two-state `forecast` API remains
+available. History-based `predict` exposes three models.
+
+| Setting | Motion model |
+|---|---|
+| `acceleration_sigma_mps2=0` | Constant velocity fit by least squares |
+| `adaptive=False` | Constant acceleration with a zero-mean Gaussian acceleration prior |
+| Default | Posterior-weighted average of these two fits using equal prior odds |
+
+The fit removes offset and slope from the quadratic basis before estimating
+acceleration. Integrating acceleration out of the two residual regressions
+gives a joint likelihood ratio. Both axes share one posterior model weight.
+With only two detections there is no curvature information.
+
+The default measurement standard deviation is 0.05 m per axis. The
+acceleration prior is 1.5 m/s² per axis. A separate future acceleration
+deviation of 0.5 m/s² widens the forecast with the square of the horizon.
+These are modeling assumptions. Each target is a marginal Gaussian summary
+whose variance per axis equals half the mixture covariance trace, including
+disagreement between the two models. A nominal 95% disk describes uncertainty
+in the estimated center. It excludes object extent, correlated localization
+errors and interactions. Do not use this disk as a collision guarantee.
+
+## Synthetic comparison
+
+Run `uv run --locked python -m prediction_lab.benchmark` to print JSON.
+Each model gets the same 200 noisy histories per path, generated with seed
+41. The one-second histories use 10 Hz samples, 5 cm independent position
+noise and 20% random loss of interior observations. Score against noiseless
+positions at 0.5, 1 and 2 seconds. ADE is the average Euclidean error across
+those horizons. FDE uses the final target. The evaluator requires exact
+timestamps and complete labels, and also reports mean marginal negative
+log-likelihood and nominal disk coverage.
+
+| Synthetic path | Linear ADE (m) | Quadratic ADE (m) | Adaptive ADE (m) | Adaptive disk coverage |
+|---|---:|---:|---:|---:|
+| Straight | 0.108 | 0.676 | 0.201 | 99.8% |
+| Accelerating | 1.830 | 0.699 | 0.854 | 91.3% |
+| Turning | 1.047 | 0.786 | 0.846 | 87.3% |
+| Abrupt stop | 1.435 | 1.595 | 1.472 | 31.0% |
+
+The stop begins exactly at the forecast origin and has no warning in the
+history. This exposes a calibration failure. The adaptive model was added
+after inspecting the first two baselines on these fixtures. Results are
+development diagnostics. Real trajectories, track losses, frame drift and
+held-out calibration require separate evaluation.
