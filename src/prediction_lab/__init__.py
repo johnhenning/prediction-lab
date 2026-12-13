@@ -1,6 +1,10 @@
-"""Constant velocity forecasting."""
+"""Planar motion forecasting."""
 
 from math import isfinite
+
+from .history import Forecast, Score, evaluate, predict
+
+__all__ = ["Forecast", "Score", "evaluate", "forecast", "predict"]
 
 
 def forecast(
