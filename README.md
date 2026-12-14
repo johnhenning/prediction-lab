@@ -155,3 +155,32 @@ This synthetic comparison uses the same fixture as `prediction_lab.benchmark.com
 Supply a JSON object via `--config FILE` to set `trials` per path (1–10000,
 default 200), `position_sigma_m` per axis (0.0001–10, default 0.05) and
 `dropout` (0–1, default 0.2). The first and last observations always survive.
+
+## Offline uncertainty calibration
+
+[The calibration example](examples/calibrate.py) compares the existing adaptive
+forecast with two post hoc adjustments to its standard deviation. The example
+leaves the default predictor, Studio catalog and collision model unchanged.
+
+```sh
+uv run --locked examples/calibrate.py
+```
+
+For each calibration target, divide the displacement error by the original
+95% disk radius. Use the nearest-rank 95th percentile of that ratio as the
+multiplier for the predicted standard deviation. The pooled fit uses all three
+horizons together. The per-horizon fit uses one multiplier for each of 0.5, 1
+and 2 seconds. Neither fit sees the validation labels.
+
+The script uses the synthetic comparison's histories with 200 trials per path
+and seed. Seeds 1000–1039 fit the multipliers. Seeds 3000–3049 evaluate all
+three variants on the same 120,000 targets. Inspect the JSON under
+`validation` by path and horizon as well as overall. All variants should
+have identical ADE. Check coverage against the nominal 95%, then compare
+mean disk radius and negative log-likelihood to see how much uncertainty
+the adjustment adds. A wide disk can hide a poor forecast.
+
+Only noise and dropout vary across seeds. The four paths and forecast origin
+stay fixed. Targets from a single history are correlated. Pooled coverage
+can conceal undercoverage on abrupt stops. New motion patterns, sensor
+settings and collision probabilities need independent evaluation.
