@@ -3,7 +3,8 @@
 from collections.abc import Sequence
 from math import cos, dist, erfc, exp, expm1, fsum, hypot, isfinite, pi, sin, sqrt
 
-from .history import Forecast, Observation, _check_sample
+from .contracts import Forecast, Observation, validate_sample
+from .metrics import brier_score as brier_score
 
 # Use both halves of the vertical extent by symmetry. The sine substitution
 # removes the square-root singularity at a disc edge. Precompute midpoint nodes.
@@ -69,7 +70,7 @@ def trajectory_risk(
     previous = origin
     risks = []
     for i, (target, xy) in enumerate(ego):
-        _check_sample(target, xy)
+        validate_sample(target, xy)
         if target <= previous:
             raise ValueError("Ego targets must increase after forecast origin")
         previous = target
@@ -82,12 +83,3 @@ def trajectory_risk(
             terms.append((w / scale) * collision_probability(dist(p.position, xy), sigma, radius_m))
         risks.append(fsum(terms) / total)
     return tuple(risks)
-
-
-def brier_score(probabilities: Sequence[float], outcomes: Sequence[bool]) -> float:
-    """Mean squared probability error against aligned binary contact labels."""
-    if not probabilities or len(probabilities) != len(outcomes):
-        raise ValueError("Require one outcome per probability")
-    if any(type(y) is not bool for y in outcomes) or any(not 0 <= p <= 1 for p in probabilities):
-        raise ValueError("Expected probabilities and boolean outcomes")
-    return fsum((p - y) ** 2 for p, y in zip(probabilities, outcomes, strict=True)) / len(outcomes)

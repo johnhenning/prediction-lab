@@ -1,5 +1,6 @@
 from prediction_lab import Forecast
-from prediction_lab.risk import brier_score, trajectory_risk
+from prediction_lab.metrics import brier_score
+from prediction_lab.risk import trajectory_risk
 
 
 def main() -> None:

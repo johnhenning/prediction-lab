@@ -6,7 +6,9 @@ from math import cos, sin
 from random import Random
 from statistics import fmean
 
-from .history import Point, Score, evaluate, predict
+from .contracts import Point
+from .history import predict
+from .metrics import Score, evaluate
 
 
 def _summary(scores: list[Score]) -> dict[str, float]:
