@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "pybind11==3.0.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -26,3 +26,6 @@ python-version = "3.14"
 
 [project.scripts]
 prediction-lab = "prediction_lab.methods:main"
+
+[tool.setuptools.package-data]
+prediction_lab = ["include/prediction_lab/*.hpp", "*.pyi"]
