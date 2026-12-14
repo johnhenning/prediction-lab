@@ -10,6 +10,8 @@ from .contracts import Point
 from .history import predict
 from .metrics import Score, evaluate
 
+HORIZONS = (0.5, 1.0, 2.0)
+
 
 def _summary(scores: list[Score]) -> dict[str, float]:
     return {
@@ -20,13 +22,14 @@ def _summary(scores: list[Score]) -> dict[str, float]:
     }
 
 
-def compare(seed: int = 41, trials: int = 200) -> dict[str, object]:
+def _simulate(
+    seed: int, trials: int, models: tuple[str, ...], sigma: float = 0.05, dropout: float = 0.2
+) -> dict[str, dict[str, dict[str, float]]]:
     """Evaluate independent noise draws at one fixed forecast origin per scenario."""
     if trials < 1:
         raise ValueError("Need a trial")
     noise = Random(seed)
-    horizons = (0.5, 1.0, 2.0)
-    sigma = 0.05
+
     paths: dict[str, Callable[[float], Point]] = {
         "straight": lambda t: (1.2 * t, 0.3 * t),
         "accelerating": lambda t: (1.2 * t + 0.6 * t**2, 0.3 * t),
@@ -35,32 +38,38 @@ def compare(seed: int = 41, trials: int = 200) -> dict[str, object]:
     }
     scenarios = {}
     for name, path in paths.items():
-        scores: dict[str, list[Score]] = {"linear": [], "quadratic": [], "adaptive": []}
-        truth = [(1_000_000_000 + round(h * 1e9), path(h)) for h in horizons]
+        scores: dict[str, list[Score]] = {model: [] for model in models}
+        truth = [(1_000_000_000 + round(h * 1e9), path(h)) for h in HORIZONS]
         for _ in range(trials):
             history = []
             for i in range(11):
-                if 0 < i < 10 and noise.random() < 0.2:
+                if 0 < i < 10 and noise.random() < dropout:
                     continue
                 x, y = path((i - 10) / 10)
                 history.append(
                     (i * 100_000_000, (x + noise.gauss(0, sigma), y + noise.gauss(0, sigma)))
                 )
-            for model, prior in [("linear", 0.0), ("quadratic", 1.5), ("adaptive", 1.5)]:
+            for model in models:
                 predictions = predict(
                     history,
-                    horizons,
+                    HORIZONS,
                     adaptive=model == "adaptive",
                     position_sigma_m=sigma,
-                    acceleration_sigma_mps2=prior,
+                    acceleration_sigma_mps2=0.0 if model == "linear" else 1.5,
                 )
                 scores[model].append(evaluate(predictions, truth))
         scenarios[name] = {k: _summary(v) for k, v in scores.items()}
+    return scenarios
+
+
+def compare(seed: int = 41, trials: int = 200) -> dict[str, object]:
+    """Run all baseline models on identical noisy histories."""
+    scenarios = _simulate(seed, trials, ("linear", "quadratic", "adaptive"))
     return {
         "seed": seed,
         "trials_per_path": trials,
-        "position_sigma_m": sigma,
-        "horizons_s": horizons,
+        "position_sigma_m": 0.05,
+        "horizons_s": HORIZONS,
         "scenarios": scenarios,
     }
 

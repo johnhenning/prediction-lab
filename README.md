@@ -136,3 +136,22 @@ zero seconds, tangency counts as contact and no predicted contact yields
 reversal. It ignores latency, control response and measurement uncertainty.
 Visible surface estimates can bias track centres and velocities. This is a
 geometric diagnostic. Keep timed trajectory probabilities separate.
+
+## Compare forecast methods
+
+```sh
+uv run --locked prediction-lab methods
+uv run --locked prediction-lab run --method adaptive --seed 41
+uv run --locked prediction-lab compare --methods linear quadratic adaptive --seed 41
+uv run --locked prediction-lab benchmark --seed 41
+```
+
+Each model sees the same noisy histories for straight motion, acceleration,
+turning and abrupt stopping. Horizons are 0.5, 1 and 2 seconds. Overall scores
+average the four scenarios equally. Compare mean and final displacement error
+in metres, negative log likelihood and coverage of the nominal 95% disk.
+This synthetic comparison uses the same fixture as `prediction_lab.benchmark.compare`.
+
+Supply a JSON object via `--config FILE` to set `trials` per path (1–10000,
+default 200), `position_sigma_m` per axis (0.0001–10, default 0.05) and
+`dropout` (0–1, default 0.2). The first and last observations always survive.
