@@ -2,7 +2,14 @@
 
 Motion forecasting and uncertainty for dynamic scenes.
 
-## Initial scope
+## Package layout
+
+Use the root imports for forecasts and scores. For extensions, define shared
+track types in `contracts.py`, fit motion in `history.py`, and evaluate against
+held-out labels in `metrics.py`. The interaction and risk modules consume the
+same types. Existing imports from `history` and `risk` remain available.
+
+## Constant velocity
 
 Predict planar position in a fixed frame at a nonnegative horizon in seconds from position in metres and velocity in metres per second. Constant velocity provides a control for future learned models.
 

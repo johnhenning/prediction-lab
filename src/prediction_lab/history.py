@@ -1,44 +1,23 @@
-"""Causal trajectory fits for planar positions in a fixed frame."""
+"""Causal motion baselines in a fixed planar frame."""
 
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
-from math import dist, exp, fsum, hypot, isfinite, log, pi, sqrt
+from collections.abc import Iterable
+from math import exp, fsum, hypot, isfinite, log, sqrt
 
-Point = tuple[float, float]
-Observation = tuple[int, Point]
-_NS = 1_000_000_000
-
-
-@dataclass(frozen=True, slots=True)
-class Forecast:
-    """Isotropic Gaussian forecast of the latent center of one track."""
-
-    origin_ns: int
-    target_ns: int
-    position: Point
-    sigma_m: float
-
-    def __post_init__(self) -> None:
-        _check_sample(self.target_ns, self.position)
-        if type(self.origin_ns) is not int or not 0 <= self.origin_ns < self.target_ns:
-            raise ValueError("Expected a future target")
-        if not isfinite(self.sigma_m) or self.sigma_m <= 0:
-            raise ValueError("Invalid standard deviation")
-
-    @property
-    def horizon_s(self) -> float:
-        return (self.target_ns - self.origin_ns) / _NS
-
-    @property
-    def radius95_m(self) -> float:
-        return sqrt(-2 * log(0.05)) * self.sigma_m
+from .contracts import NS_PER_SECOND, Forecast, validate_sample
+from .contracts import Observation as Observation
+from .contracts import Point as Point
+from .metrics import Score as Score
+from .metrics import evaluate as evaluate
 
 
-def _check_sample(t: int, point: Point) -> None:
-    if type(t) is not int or not 0 <= t < 2**63:
-        raise ValueError("Expected a nonnegative signed 64-bit nanosecond timestamp")
-    if len(point) != 2 or not all(map(isfinite, point)):
-        raise ValueError("Invalid planar position")
+def forecast(
+    position: tuple[float, float], velocity: tuple[float, float], seconds: float
+) -> tuple[float, float]:
+    x, y = position
+    vx, vy = velocity
+    if seconds < 0 or not all(map(isfinite, (x, y, vx, vy, seconds))):
+        raise ValueError("Invalid forecast")
+    return x + vx * seconds, y + vy * seconds
 
 
 def predict(
@@ -61,7 +40,7 @@ def predict(
         raise ValueError("Need at least two detections")
     previous = -1
     for t, xy in points:
-        _check_sample(t, xy)
+        validate_sample(t, xy)
         if t <= previous:
             raise ValueError("Observations must be strictly ordered")
         previous = t
@@ -75,7 +54,7 @@ def predict(
     n = len(points)
     origin = points[-1][0]
     # Subtract integer timestamps before converting to preserve sub-ms differences.
-    times = [(t - origin) / _NS for t, _ in points]
+    times = [(t - origin) / NS_PER_SECOND for t, _ in points]
     mean = fsum(times) / n
     z = [t - mean for t in times]
     energy = fsum(v * v for v in z)
@@ -119,13 +98,13 @@ def predict(
     forecasts = []
     last = 0
     for horizon in horizons_s:
-        if not isfinite(horizon) or not 0 < horizon < 2**63 / _NS:
+        if not isfinite(horizon) or not 0 < horizon < 2**63 / NS_PER_SECOND:
             raise ValueError("Invalid horizon")
-        dt = round(horizon * _NS)
+        dt = round(horizon * NS_PER_SECOND)
         if dt <= last:
             raise ValueError("Expected strictly increasing positive nanosecond horizons")
         last = dt
-        h = dt / _NS
+        h = dt / NS_PER_SECOND
         u = h - mean
         q = curvature(u)
         pos = (x + vx * u + weight * ax * q, y + vy * u + weight * ay * q)
@@ -141,32 +120,3 @@ def predict(
     if not forecasts:
         raise ValueError("Need a forecast horizon")
     return tuple(forecasts)
-
-
-@dataclass(frozen=True, slots=True)
-class Score:
-    ade_m: float
-    fde_m: float
-    coverage95: float
-    mean_nll: float
-
-
-def evaluate(predictions: Sequence[Forecast], truth: Sequence[Observation]) -> Score:
-    """One forecast window with exactly matching, ordered ground-truth targets."""
-    if not predictions or len(truth) != len(predictions):
-        raise ValueError("Require a complete set of truth labels")
-    errors = []
-    losses = []
-    inside = 0
-    previous = -1
-    for p, (t, xy) in zip(predictions, truth, strict=True):
-        _check_sample(t, xy)
-        if t != p.target_ns or t <= previous or p.origin_ns != predictions[0].origin_ns:
-            raise ValueError("Mismatched timestamps or mixed origins")
-        previous = t
-        d = dist(p.position, xy)
-        errors.append(d)
-        inside += int(d <= p.radius95_m)
-        losses.append(log(2 * pi) + 2 * log(p.sigma_m) + 0.5 * (d / p.sigma_m) ** 2)
-    n = len(errors)
-    return Score(fsum(errors) / n, errors[-1], inside / n, fsum(losses) / n)

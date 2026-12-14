@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from math import hypot, isfinite, sqrt
 
-from .history import Point
+from .contracts import Point
 
 
 @dataclass(frozen=True, slots=True)
