@@ -30,12 +30,10 @@ frame discontinuity. Position estimates from perception can be appended as
 Reject expired predictions at consumption time. The caller manages queues
 and availability timestamps.
 
-```python
-from prediction_lab import predict
+[View the example](examples/guide/forecast.py)
 
-history = [(0, (1.0, 0.0)), (100_000_000, (1.1, 0.0)), (300_000_000, (1.3, 0.0))]
-for point in predict(history, horizons_s=(0.5, 1.0, 2.0)):
-    print(point.target_ns, point.position, point.radius95_m)
+```sh
+uv run --locked examples/guide/forecast.py
 ```
 
 Horizon values are rounded to nanoseconds and must remain strictly increasing.
@@ -94,15 +92,10 @@ externally calibrated nonnegative mode weights and Gaussian center deviations
 per axis. The weights are normalized. Ego positions use the same nanosecond
 targets as each forecast. The combined radius is the sum of the body radii.
 
-```python
-from prediction_lab import Forecast
-from prediction_lab.risk import trajectory_risk, brier_score
+[View the example](examples/guide/risk.py)
 
-ego = [(500_000_000, (0.5, 0.0))]
-cross = [Forecast(0, 500_000_000, (0.5, 0.1), 0.15)]
-yielding = [Forecast(0, 500_000_000, (0.5, 1.0), 0.15)]
-risk = trajectory_risk([(0.6, cross), (0.4, yielding)], ego, 0.4, ego_sigma_m=0.05)
-print(risk, brier_score(risk, [True]))  # Illustrative label for offline scoring
+```sh
+uv run --locked examples/guide/risk.py
 ```
 
 Each probability describes overlap at a single target time. Temporal
@@ -123,13 +116,10 @@ velocities in m/s in one fixed frame. Set `radius_m` to the sum of the disc
 radii plus any extra margin. Compare alternative ego velocities separately.
 A stationary ego can still be approached by a moving object.
 
-```python
-from prediction_lab import closest_approach
+[View the example](examples/guide/closest.py)
 
-result = closest_approach(
-    (0.0, 0.0), (0.0, 0.0), (0.1, 1.2), (0.0, -0.6), horizon_s=1.5, radius_m=0.47
-)
-print(result.time_s, result.distance_m, result.clearance_m, result.first_contact_s)
+```sh
+uv run --locked examples/guide/closest.py
 ```
 
 Distances are centre-to-centre. Clearance subtracts the combined radius.
