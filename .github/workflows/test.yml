@@ -21,4 +21,5 @@ jobs:
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync pyrefly check
       - run: uv run --no-sync pytest -q
-      - run: uv build --wheel
+      - run: c++ -std=c++20 -Wall -Wextra -Werror -Isrc/prediction_lab/include tests/forecaster.cpp -o /tmp/forecast-test && /tmp/forecast-test
+      - run: uv build

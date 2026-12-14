@@ -184,3 +184,26 @@ Only noise and dropout vary across seeds. The four paths and forecast origin
 stay fixed. Targets from a single history are correlated. Pooled coverage
 can conceal undercoverage on abrupt stops. New motion patterns, sensor
 settings and collision probabilities need independent evaluation.
+
+## Native forecasting
+
+Building from source requires a C++20 compiler. The build installs pybind11
+3.0.1 in isolation. The existing Python API remains the default. Inject
+`prediction_lab.native.Forecaster(method).predict` for the same observation
+and horizon interface with the default noise parameters. Choose `linear`,
+`quadratic` or `adaptive`. Results use the same immutable `Forecast` class.
+Small floating point differences are expected.
+
+For native callers, add `src/prediction_lab/include` to the include path
+(or use the installed package's `include` directory). The header is independent
+of Python. See [the standalone example](tests/forecaster.cpp).
+
+```sh
+c++ -std=c++20 -Isrc/prediction_lab/include tests/forecaster.cpp -o /tmp/forecast-test
+/tmp/forecast-test
+uv run --locked examples/native_benchmark.py
+```
+
+The timing example reports median batch time divided by 800 seeded synthetic
+tracks over nine repetitions. Each call includes packaging three forecasts
+and excludes history generation. It measures one CPU component in isolation.
