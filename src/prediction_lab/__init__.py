@@ -3,8 +3,9 @@
 from math import isfinite
 
 from .history import Forecast, Score, evaluate, predict
+from .interaction import Approach, closest_approach
 
-__all__ = ["Forecast", "Score", "evaluate", "forecast", "predict"]
+__all__ = ["Approach", "closest_approach", "Forecast", "Score", "evaluate", "forecast", "predict"]
 
 
 def forecast(

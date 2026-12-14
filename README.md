@@ -114,3 +114,28 @@ The numerical integral uses 64 midpoint slices and truncates at ten standard
 deviations. Extreme tails may round to zero or one. The Brier score measures
 mean squared probability error and is best at zero. This model has no
 real-world calibration or safety validation.
+
+## Continuous interaction checks
+
+`closest_approach` checks a pair of discs over the entire interval, including
+between forecast samples. Pass synchronized XY positions in metres and
+velocities in m/s in one fixed frame. Set `radius_m` to the sum of the disc
+radii plus any extra margin. Compare alternative ego velocities separately.
+A stationary ego can still be approached by a moving object.
+
+```python
+from prediction_lab import closest_approach
+
+result = closest_approach(
+    (0.0, 0.0), (0.0, 0.0), (0.1, 1.2), (0.0, -0.6), horizon_s=1.5, radius_m=0.47
+)
+print(result.time_s, result.distance_m, result.clearance_m, result.first_contact_s)
+```
+
+Distances are centre-to-centre. Clearance subtracts the combined radius.
+Times are relative to the common observation time. Initial overlap counts at
+zero seconds, tangency counts as contact and no predicted contact yields
+`None`. The projection assumes constant velocities even during a turn or
+reversal. It ignores latency, control response and measurement uncertainty.
+Visible surface estimates can bias track centres and velocities. This is a
+geometric diagnostic. Keep timed trajectory probabilities separate.
