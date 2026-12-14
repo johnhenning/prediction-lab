@@ -86,3 +86,31 @@ history. This exposes a calibration failure. The adaptive model was added
 after inspecting the first two baselines on these fixtures. Results are
 development diagnostics. Real trajectories, track losses, frame drift and
 held-out calibration require separate evaluation.
+
+## Collision probabilities
+
+Use one object's alternative trajectories in a common metric frame. Supply
+externally calibrated nonnegative mode weights and Gaussian center deviations
+per axis. The weights are normalized. Ego positions use the same nanosecond
+targets as each forecast. The combined radius is the sum of the body radii.
+
+```python
+from prediction_lab import Forecast
+from prediction_lab.risk import trajectory_risk, brier_score
+
+ego = [(500_000_000, (0.5, 0.0))]
+cross = [Forecast(0, 500_000_000, (0.5, 0.1), 0.15)]
+yielding = [Forecast(0, 500_000_000, (0.5, 1.0), 0.15)]
+risk = trajectory_risk([(0.6, cross), (0.4, yielding)], ego, 0.4, ego_sigma_m=0.05)
+print(risk, brier_score(risk, [True]))  # Illustrative label for offline scoring
+```
+
+Each probability describes overlap at a single target time. Temporal
+correlation and contact between samples require separate modeling. Independent
+isotropic ego and object errors add in variance. For correlated errors, use
+`collision_probability(distance_m, sigma_m, radius_m)` directly with an
+appropriate relative uncertainty. Zero sigma counts exact tangency as contact.
+The numerical integral uses 64 midpoint slices and truncates at ten standard
+deviations. Extreme tails may round to zero or one. The Brier score measures
+mean squared probability error and is best at zero. This model has no
+real-world calibration or safety validation.
